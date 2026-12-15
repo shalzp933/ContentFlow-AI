@@ -1,35 +1,55 @@
 
 import os
 
+import streamlit as st
 from dotenv import load_dotenv
 from google import genai
 
 
-# Load API key from the root .env file
+# Load local environment variables
 load_dotenv()
-
-API_KEY = os.getenv("GEMINI_API_KEY")
 
 MODEL_NAME = "gemini-3.5-flash-lite"
 
 
-def generate_content(prompt):
+def get_api_key():
     """
-    Sends the generated prompt to Gemini
-    and returns the AI-generated content.
+    Read the Gemini API key from:
+    1. Local .env file
+    2. Streamlit Cloud Secrets
     """
 
-    if not API_KEY:
-        raise ValueError(
-            "GEMINI_API_KEY not found. "
-            "Please check your .env file."
-        )
+    # First check local .env
+    api_key = os.getenv("GEMINI_API_KEY")
+
+    if api_key:
+        return api_key
+
+    # If not found, check Streamlit Cloud Secrets
+    try:
+        api_key = st.secrets.get("GEMINI_API_KEY")
+    except Exception:
+        api_key = None
+
+    if api_key:
+        return api_key
+
+    raise ValueError(
+        "GEMINI_API_KEY not found. "
+        "Please configure it in Streamlit Cloud Secrets "
+        "or your local .env file."
+    )
+
+
+def generate_content(prompt):
 
     if not prompt or not prompt.strip():
         raise ValueError("The prompt cannot be empty.")
 
     try:
-        client = genai.Client(api_key=API_KEY)
+        api_key = get_api_key()
+
+        client = genai.Client(api_key=api_key)
 
         response = client.models.generate_content(
             model=MODEL_NAME,
@@ -38,7 +58,7 @@ def generate_content(prompt):
 
         if not response.text:
             raise ValueError(
-                "Gemini returned an empty response. Please try again."
+                "Gemini returned an empty response."
             )
 
         return response.text
